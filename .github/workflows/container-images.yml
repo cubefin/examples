@@ -1,6 +1,14 @@
 name: Example container images
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/container-images.yml
+      - go/**
+      - java/**
+      - node/**
+      - python/**
   workflow_dispatch:
 
 permissions:

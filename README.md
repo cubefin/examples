@@ -12,15 +12,18 @@ Prism에서는 이 저장소를 체크아웃해 언어별 CI를 실행하고, Ob
 `docker build -t cubefin-example-go ./go`로 빌드한다. Java·Node.js·Python도
 각각 `./java`, `./node`, `./python`을 사용한다.
 
-GitHub Actions의 **Example container images → Run workflow**를 `main`에서 실행하면
-네 앱의 Linux amd64/arm64 이미지가 같은 커밋 태그로 게시된다.
+앱 소스, Dockerfile 또는 이미지 워크플로를 `main`에 푸시하면 GitHub Actions의
+**Example container images**가 네 앱의 Linux amd64/arm64 이미지를 같은 커밋 태그로 게시한다.
+`main`에서 **Run workflow**로 다시 게시할 수도 있다.
 
 `ghcr.io/cubefin/examples/<go|java|node|python>:sha-<전체 커밋 SHA>`
 
 Observer에서는 [infra Helm 차트](https://github.com/cubefin/infra/tree/main/charts/observer)의
 `examples.enabled=true`, `examples.image.tag`, `examples.otlpHttpEndpoint`를 지정해
 `cubefin-observer`에 네 앱을 함께 설치한다. OTLP 주소에는 앱에서 접근 가능한
-Collector의 OTLP/HTTP 기본 URL을 사용한다.
+Collector의 OTLP/HTTP 기본 URL을 사용한다. Helm이 이미지 주소를 배포 매니페스트에 넣으면
+Kubernetes가 GHCR에서 이미지를 내려받는다. 비공개 패키지는 `cubefin-observer`의
+이미지 pull Secret을 차트의 `imagePullSecrets`에 지정한다.
 
 ## 실행
 
