@@ -20,7 +20,7 @@ def main():
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             route = self.path.split("?", 1)[0]
-            if route not in ("/hello", "/fail"):
+            if route not in ("/", "/hello", "/fail"):
                 self.send_error(404)
                 return
             code = 500 if route == "/fail" else 200

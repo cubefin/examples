@@ -14,7 +14,7 @@ const tracer = provider.getTracer('observer.example.node');
 
 const server = createServer((req, res) => {
   const route = req.url.split('?', 1)[0];
-  if (req.method !== 'GET' || !['/hello', '/fail'].includes(route)) {
+  if (req.method !== 'GET' || !['/', '/hello', '/fail'].includes(route)) {
     res.writeHead(404).end();
     return;
   }

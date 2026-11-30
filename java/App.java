@@ -11,7 +11,7 @@ class App {
             try (exchange) {
                 String route = exchange.getRequestURI().getPath();
                 if (!exchange.getRequestMethod().equals("GET")
-                        || !(route.equals("/hello") || route.equals("/fail"))) {
+                        || !(route.equals("/") || route.equals("/hello") || route.equals("/fail"))) {
                     exchange.sendResponseHeaders(404, -1);
                     return;
                 }

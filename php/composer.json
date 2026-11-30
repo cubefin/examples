@@ -1,0 +1,6 @@
+{
+  "name": "cubefin/example-php",
+  "require": { "php": "^8.4" },
+  "autoload": { "psr-4": { "CubeFin\\": "src/" } },
+  "scripts": { "test": "php tests/example.php" }
+}

@@ -45,6 +45,7 @@ func run(ctx context.Context) error {
 		}), "GET "+path, otelhttp.WithTracerProvider(tp), otelhttp.WithPropagators(propagation.TraceContext{}))
 	}
 	mux := http.NewServeMux()
+	mux.Handle("GET /{$}", route("/", 200))
 	mux.Handle("GET /hello", route("/hello", 200))
 	mux.Handle("GET /fail", route("/fail", 500))
 	addr := os.Getenv("APP_ADDR")
