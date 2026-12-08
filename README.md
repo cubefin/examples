@@ -4,29 +4,67 @@
 배포 주소를 브라우저에서 열면 `/`에서 JSON 응답을 확인할 수 있다.
 `/hello`는 같은 성공 동작을 제공하고 `/fail`은 의도적으로 HTTP 500을 반환한다.
 
-| 예제 | 빌드 경로 | 기본 포트 |
+각 폴더는 그 자체로 하나의 앱이다. 빌드 파일, 소스, 테스트, Dockerfile이 폴더 안에 모두 있다.
+Dockerfile은 빌드 중 테스트를 실행하고, 테스트가 실패하면 이미지를 만들지 않는다.
+
+| 예제 | 폴더 | 빌드 파일 | 테스트 | 기본 포트 |
+| --- | --- | --- | --- | --- |
+| Go | [go](go/) | `go.mod` | `go test ./...` | 8080 |
+| Python | [python](python/) | `requirements.txt` | `python -m unittest -v` | 8081 |
+| Java | [java](java/) | `pom.xml` (Maven) | `mvn verify` | 8082 |
+| Node.js | [node](node/) | `package.json` | `npm test` | 8083 |
+| Ruby | [ruby](ruby/) | `Gemfile` | `bundle exec ruby app_test.rb` | 8084 |
+| C#/.NET | [dotnet](dotnet/) | `src/Example.csproj` | `dotnet test tests/Example.Tests.csproj` | 8085 |
+| PHP | [php](php/) | `composer.json` | `composer test` | 8086 |
+| Rust | [rust](rust/) | `Cargo.toml` | `cargo test --locked` | 8087 |
+
+## Prism에서 빌드하기
+
+Prism에서 이 저장소를 소스로 등록한다. Git 저장소 URL은 `https://github.com/cubefin/examples.git`, 브랜치는 `main`이다.
+예제 하나가 Prism 앱 하나다. **앱 설정 → 빌드 설정**에 아래 값을 넣는다.
+
+### 이미지를 Harbor에 올리기 (모든 언어)
+
+빌드 방식은 **Dockerfile 빌드 후 Harbor 이미지 업로드**를 고른다. 빌드 폴더는 비워 두고, **고급 옵션**에 폴더 이름을 넣는다.
+
+| 예제 | Docker 빌드 컨텍스트 | Dockerfile 경로 | 컨테이너 포트 |
+| --- | --- | --- | --- |
+| Go | `go` | `go/Dockerfile` | 8080 |
+| Python | `python` | `python/Dockerfile` | 8081 |
+| Java | `java` | `java/Dockerfile` | 8082 |
+| Node.js | `node` | `node/Dockerfile` | 8083 |
+| Ruby | `ruby` | `ruby/Dockerfile` | 8084 |
+| C#/.NET | `dotnet` | `dotnet/Dockerfile` | 8085 |
+| PHP | `php` | `php/Dockerfile` | 8086 |
+| Rust | `rust` | `rust/Dockerfile` | 8087 |
+
+Go는 **Go 빌드 후 Harbor 이미지 업로드**도 쓸 수 있다. 빌드 폴더 `go`, 빌드 컨텍스트 `go`, Dockerfile 경로 `go/Dockerfile`을 넣는다.
+이 방식은 Dockerfile 전에 `go test`를 한 번 더 실행한다.
+
+### 테스트·빌드만 하기 (이미지 미발행)
+
+언어별 빌드 방식은 이미지를 만들지 않는다. 빌드 폴더에 예제 폴더를 넣는다.
+
+| 예제 | 빌드 방식 | 빌드 폴더 |
 | --- | --- | --- |
-| Go | [go](go/) | 8080 |
-| Python | [python](python/) | 8081 |
-| Java | [java](java/) | 8082 |
-| Node.js | [node](node/) | 8083 |
-| Ruby | [ruby](ruby/) | 8084 |
-| C#/.NET | [dotnet](dotnet/) | 8085 |
-| PHP | [php](php/) | 8086 |
-| Rust | [rust](rust/) | 8087 |
+| Go | Go 테스트·빌드만 | `go` |
+| Java | Java / Maven | `java` |
+| Node.js | Node.js / npm | `node` |
 
-## Prism CI/CD
+## 새 앱 만들기
 
-저장소를 체크아웃한 뒤 언어별 디렉터리를 Docker 빌드 컨텍스트로 사용한다.
-예를 들어 Ruby 예제는 아래 명령으로 빌드하고 로컬에서 접속할 수 있다.
+예제 폴더 하나를 새 저장소의 루트로 복사한다. 예를 들어 `java/` 안의 파일을 새 저장소 루트에 두면
+`pom.xml`과 `Dockerfile`이 루트에 오므로, Prism에서 빌드 폴더·빌드 컨텍스트·Dockerfile 경로를 모두 기본값으로 둘 수 있다.
+앱 이름(`pom.xml`의 `artifactId`, `package.json`의 `name` 등), 포트, `OTEL_SERVICE_NAME`을 새 앱에 맞게 바꾼다.
+
+로컬에서 이미지를 만들어 확인할 수도 있다.
 
 ```sh
 docker build -t cubefin-example-ruby ./ruby
 docker run --rm -p 8084:8084 cubefin-example-ruby
 ```
 
-브라우저에서 `http://localhost:8084/`를 연다. Ruby, .NET, PHP, Rust의 Dockerfile은
-빌드 중 해당 예제의 테스트도 실행한다. 컨테이너 밖에서 실행할 때는 디렉터리별로 아래 명령을 쓴다.
+브라우저에서 `http://localhost:8084/`를 연다. 컨테이너 밖에서 실행할 때는 디렉터리별로 아래 명령을 쓴다.
 
 | 디렉터리 | 의존성·테스트 | 서버 실행 |
 | --- | --- | --- |
@@ -78,11 +116,15 @@ OTEL_SERVICE_NAME=observer-example-python \
 OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:14318 .venv/bin/python app.py
 ```
 
-**Java (JDK 21 이상, curl)**
+**Java (JDK 21 이상, Maven 3.9 이상)**
 
 ```sh
+cd java
+mvn -B package
 OTEL_SERVICE_NAME=observer-example-java \
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:14318 sh java/run.sh
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:14318 \
+OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf OTEL_METRICS_EXPORTER=none OTEL_LOGS_EXPORTER=none \
+java -javaagent:target/agent/opentelemetry-javaagent.jar -jar target/app.jar
 ```
 
 Java Agent가 HTTP 서버를 자동 계측한다. 최초 실행 시 Maven Central에서

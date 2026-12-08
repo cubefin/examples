@@ -32,22 +32,7 @@ func run(ctx context.Context) error {
 			log.Print(err)
 		}
 	}()
-	route := func(path string, status int) http.Handler {
-		return otelhttp.NewHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			sc := trace.SpanContextFromContext(r.Context())
-			row := map[string]any{"message": "request handled", "route": path, "status": status, "trace_id": sc.TraceID().String(), "span_id": sc.SpanID().String()}
-			if err := json.NewEncoder(os.Stdout).Encode(row); err != nil {
-				log.Print(err)
-			}
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(status)
-			_ = json.NewEncoder(w).Encode(row)
-		}), "GET "+path, otelhttp.WithTracerProvider(tp), otelhttp.WithPropagators(propagation.TraceContext{}))
-	}
-	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", route("/", 200))
-	mux.Handle("GET /hello", route("/hello", 200))
-	mux.Handle("GET /fail", route("/fail", 500))
+	mux := newMux(tp)
 	addr := os.Getenv("APP_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080"
@@ -69,6 +54,27 @@ func run(ctx context.Context) error {
 		return nil
 	}
 	return err
+}
+
+// newMux registers the example routes. Each request becomes a server span and a JSON log row.
+func newMux(tp trace.TracerProvider) *http.ServeMux {
+	route := func(path string, status int) http.Handler {
+		return otelhttp.NewHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			sc := trace.SpanContextFromContext(r.Context())
+			row := map[string]any{"message": "request handled", "route": path, "status": status, "trace_id": sc.TraceID().String(), "span_id": sc.SpanID().String()}
+			if err := json.NewEncoder(os.Stdout).Encode(row); err != nil {
+				log.Print(err)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_ = json.NewEncoder(w).Encode(row)
+		}), "GET "+path, otelhttp.WithTracerProvider(tp), otelhttp.WithPropagators(propagation.TraceContext{}))
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /{$}", route("/", 200))
+	mux.Handle("GET /hello", route("/hello", 200))
+	mux.Handle("GET /fail", route("/fail", 500))
+	return mux
 }
 
 func main() {

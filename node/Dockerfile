@@ -1,8 +1,16 @@
+FROM node:22-slim AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY app.js server.js ./
+COPY test ./test
+RUN npm test && npm run build
+
 FROM node:22-slim
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY app.js ./
+COPY --from=build /app/app.js /app/server.js ./
 ENV APP_HOST=0.0.0.0
 USER 1000:1000
 EXPOSE 8083

@@ -7,7 +7,9 @@
     "node": ">=22.15.0"
   },
   "scripts": {
-    "start": "node app.js"
+    "start": "node app.js",
+    "test": "node --test",
+    "build": "node --check app.js && node --check server.js"
   },
   "dependencies": {
     "@opentelemetry/api": "1.10.0",

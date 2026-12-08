@@ -12,10 +12,8 @@ from opentelemetry.trace import SpanKind, Status, StatusCode
 from opentelemetry.propagate import extract
 
 
-def main():
-    provider = TracerProvider(resource=Resource.create())
-    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
-    tracer = provider.get_tracer("observer.example.python")
+def make_handler(tracer):
+    """Return the request handler. Each request becomes a server span and a JSON log row."""
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -47,6 +45,16 @@ def main():
         def log_message(self, *_):
             pass
 
+    return Handler
+
+
+def main():
+    provider = TracerProvider(resource=Resource.create())
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+    tracer = provider.get_tracer("observer.example.python")
+
+    handler = make_handler(tracer)
+
     def stop(_signum, _frame):
         raise SystemExit(0)
 
@@ -54,7 +62,7 @@ def main():
     try:
         with ThreadingHTTPServer(
             (os.getenv("APP_HOST", "127.0.0.1"), int(os.getenv("APP_PORT", "8081"))),
-            Handler,
+            handler,
         ) as server:
             server.serve_forever()
     finally:
