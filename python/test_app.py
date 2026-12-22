@@ -31,12 +31,18 @@ class RouteTest(unittest.TestCase):
         except urllib.error.HTTPError as error:
             return error.code, error.read()
 
+    def test_page(self):
+        code, body = self.get("/")
+        self.assertEqual(code, 200)
+        self.assertIn(b"CubeFin", body)
+
     def test_routes(self):
-        for path, status in (("/", 200), ("/hello", 200), ("/fail", 500)):
+        for path, status in (("/hello", 200), ("/fail", 500)):
             with self.subTest(path=path):
                 code, body = self.get(path)
                 self.assertEqual(code, status)
                 row = json.loads(body)
+                self.assertEqual(row["language"], "Python")
                 self.assertEqual(row["route"], path)
                 self.assertEqual(row["status"], status)
                 self.assertRegex(row["trace_id"], r"^[0-9a-f]{32}$")

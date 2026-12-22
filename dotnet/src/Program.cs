@@ -1,12 +1,54 @@
-var builder = WebApplication.CreateBuilder(args);
-var app = builder.Build();
+using System.Diagnostics;
+using System.Text.Json;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 
-foreach (var path in new[] { "/", "/hello", "/fail" })
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService(
+        builder.Configuration["OTEL_SERVICE_NAME"] ?? "observer-example-dotnet"))
+    .WithTracing(tracing => tracing.AddAspNetCoreInstrumentation().AddOtlpExporter());
+var app = builder.Build();
+var page = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "index.html"));
+var host = Environment.MachineName;
+
+static void Log(string route, int status)
+{
+    var activity = Activity.Current;
+    Console.WriteLine(JsonSerializer.Serialize(new
+    {
+        message = "request handled",
+        route,
+        status,
+        trace_id = activity?.TraceId.ToHexString(),
+        span_id = activity?.SpanId.ToHexString()
+    }));
+}
+
+// / returns the example page. /hello and /fail return JSON with the trace ID.
+app.MapGet("/", () =>
+{
+    Log("/", 200);
+    return Results.Content(page, "text/html; charset=utf-8");
+});
+
+foreach (var path in new[] { "/hello", "/fail" })
 {
     app.MapGet(path, (HttpContext context) =>
     {
         var response = Example.Handle(context.Request.Path.Value!);
-        return Results.Json(response, statusCode: response.Status);
+        var activity = Activity.Current;
+        Log(response.Route, response.Status);
+        return Results.Json(new
+        {
+            language = response.Language,
+            route = response.Route,
+            status = response.Status,
+            message = response.Message,
+            host,
+            trace_id = activity?.TraceId.ToHexString(),
+            span_id = activity?.SpanId.ToHexString()
+        }, statusCode: response.Status);
     });
 }
 

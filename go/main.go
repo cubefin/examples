@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"log"
@@ -56,8 +57,13 @@ func run(ctx context.Context) error {
 	return err
 }
 
+//go:embed index.html
+var indexHTML []byte
+
 // newMux registers the example routes. Each request becomes a server span and a JSON log row.
+// / returns the example page. /hello and /fail return JSON with the trace ID.
 func newMux(tp trace.TracerProvider) *http.ServeMux {
+	host, _ := os.Hostname()
 	route := func(path string, status int) http.Handler {
 		return otelhttp.NewHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			sc := trace.SpanContextFromContext(r.Context())
@@ -65,9 +71,21 @@ func newMux(tp trace.TracerProvider) *http.ServeMux {
 			if err := json.NewEncoder(os.Stdout).Encode(row); err != nil {
 				log.Print(err)
 			}
+			if path == "/" {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = w.Write(indexHTML)
+				return
+			}
+			message := "Go example is running"
+			if status >= 500 {
+				message = "intentional error"
+			}
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(status)
-			_ = json.NewEncoder(w).Encode(row)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"language": "Go", "route": path, "status": status, "message": message, "host": host,
+				"trace_id": sc.TraceID().String(), "span_id": sc.SpanID().String(),
+			})
 		}), "GET "+path, otelhttp.WithTracerProvider(tp), otelhttp.WithPropagators(propagation.TraceContext{}))
 	}
 	mux := http.NewServeMux()

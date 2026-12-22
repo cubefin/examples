@@ -39,7 +39,9 @@ check() {
     printf '%s %s returned %s, expected %s\n' "$component" "$path" "$status" "$expected" >&2
     exit 1
   fi
-  if [[ "$expected" != 404 ]]; then
+  if [[ "$path" == / ]]; then
+    grep -q CubeFin "$body" || { echo "$component / did not return the example page" >&2; exit 1; }
+  elif [[ "$expected" != 404 ]]; then
     python3 - "$body" "$path" "$expected" <<'PY'
 import json
 import sys
@@ -48,6 +50,8 @@ with open(sys.argv[1]) as response:
     body = json.load(response)
 assert body["route"] == sys.argv[2], body
 assert body["status"] == int(sys.argv[3]), body
+assert body["language"], body
+assert len(body["trace_id"]) == 32 and body["trace_id"] != "0" * 32, body
 PY
   fi
 }

@@ -1,8 +1,22 @@
 # CubeFin 애플리케이션 예제
 
 8개 언어의 HTTP 예제를 Prism에서 소스로 빌드하고 컨테이너로 배포할 수 있다.
-배포 주소를 브라우저에서 열면 `/`에서 JSON 응답을 확인할 수 있다.
-`/hello`는 같은 성공 동작을 제공하고 `/fail`은 의도적으로 HTTP 500을 반환한다.
+8개 모두 같은 경로를 가지며, 요청마다 OpenTelemetry 서버 스팬을 만들어 OTLP/HTTP로 보내고
+같은 trace ID를 JSON 로그 한 줄로 남긴다.
+
+| 경로 | 응답 |
+| --- | --- |
+| `GET /` | 예제 화면(HTML). 언어와 응답한 서버(Pod 이름)를 보이고, 버튼으로 `/hello`·`/fail`을 불러 상태·응답 시간·trace ID를 보인다 |
+| `GET /hello` | 200, JSON `{language, route, status, message, host, trace_id, span_id}` |
+| `GET /fail` | 500, 같은 형식. 오류 trace를 확인할 때 쓴다 |
+| 그 밖 | 404 |
+
+로그 한 줄의 형식은 `{"message":"request handled","route":…,"status":…,"trace_id":…,"span_id":…}`이다.
+화면은 폴더마다 있는 `index.html` 한 파일이다(Java는 `src/main/resources/index.html`, C#은 `src/index.html`).
+8개가 같은 파일이므로 고칠 때는 모두 함께 바꾼다.
+
+PHP는 Apache(`php:8.4-apache`)로 돈다. 접속 로그에 요청마다 경로와 상태 코드가 남고, kubelet 상태 확인(`kube-probe`) 요청은 접속 로그에서 뺀다.
+PHP는 요청이 끝날 때 스팬을 바로 보내므로 `OTEL_EXPORTER_OTLP_ENDPOINT`가 없으면 전송을 끈다(trace ID는 그대로 만든다).
 
 각 폴더는 그 자체로 하나의 앱이다. 빌드 파일, 소스, 테스트, Dockerfile이 폴더 안에 모두 있다.
 Dockerfile은 빌드 중 테스트를 실행하고, 테스트가 실패하면 이미지를 만들지 않는다.
@@ -57,6 +71,18 @@ Go는 **Go 빌드 후 Harbor 이미지 업로드**도 쓸 수 있다. 빌드 폴
 `pom.xml`과 `Dockerfile`이 루트에 오므로, Prism에서 빌드 폴더·빌드 컨텍스트·Dockerfile 경로를 모두 기본값으로 둘 수 있다.
 앱 이름(`pom.xml`의 `artifactId`, `package.json`의 `name` 등), 포트, `OTEL_SERVICE_NAME`을 새 앱에 맞게 바꾼다.
 
+## Prism으로 배포할 때 trace 보내기
+
+앱은 `OTEL_EXPORTER_OTLP_ENDPOINT`가 가리키는 곳으로 스팬을 보낸다. 값이 없으면 자기 자신(`localhost:4318`)으로 보내다 실패하므로
+Observer에 trace가 쌓이지 않는다. Prism **배포 → 환경 변수**에 대상 클러스터마다 아래 값을 넣는다.
+
+| 이름 | 값 |
+| --- | --- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://observer-otlp.cubefin-agent:14318` (Observer가 설치된 클러스터의 앱용 OTLP/HTTP 주소) |
+| `OTEL_SERVICE_NAME` | 앱 이름. 예: `test02` |
+
+배포한 화면에서 「정상 요청 보내기」를 누르고 표에 나온 trace ID로 Observer에서 trace와 로그를 찾는다.
+
 로컬에서 이미지를 만들어 확인할 수도 있다.
 
 ```sh
@@ -77,13 +103,12 @@ docker run --rm -p 8084:8084 cubefin-example-ruby
 
 앱 소스, Dockerfile 또는 이미지 워크플로를 `main`에 푸시하면 GitHub Actions의
 **Example container images**가 여덟 이미지를 빌드한다. 각 이미지에서 `/`와
-`/hello` 200, `/fail` 500, 존재하지 않는 경로의 404를 검증한 뒤 Linux
+`/` 화면, `/hello` 200, `/fail` 500(둘 다 trace ID 포함), 존재하지 않는 경로의 404를 검증한 뒤 Linux
 amd64/arm64 이미지를 GHCR에 게시한다. `main`에서 **Run workflow**로 다시 게시할 수도 있다.
 
 `ghcr.io/cubefin/examples/<go|java|node|python|ruby|dotnet|php|rust>:sha-<전체 커밋 SHA>`
 
-Observer의 기본 텔레메트리 예제인 Go·Python·Java·Node.js는 HTTP 서버 스팬을
-OTLP로 보내고 trace ID와 span ID를 JSON 로그로 출력한다.
+Observer Helm 차트의 예제 배포는 Go·Python·Java·Node.js 네 앱을 쓴다.
 [infra Helm 차트](https://github.com/cubefin/infra/tree/main/charts/observer)의
 `examples.enabled=true`와 `examples.image.tag`로 네 텔레메트리 앱을
 `cubefin-observer`에 배포한다. 기본값은 릴리스의 내부 OTLP/HTTP 서비스를 사용하며,
@@ -96,7 +121,7 @@ OTLP로 보내고 trace ID와 span ID를 JSON 로그로 출력한다.
 14318을 사용한다. 로컬에서 포트 포워딩 중이라면 아래 주소를 그대로 쓸 수 있다.
 클러스터 안에서는 허용된 Collector Service 주소로 바꾼다.
 
-저장소 루트에서, 실행할 앱 하나를 선택한다.
+저장소 루트에서, 실행할 앱 하나를 선택한다. 아래는 Go·Python·Java·Node.js이며, 나머지 넷도 같은 환경 변수를 받는다(컨테이너로 실행하려면 `docker run -e OTEL_EXPORTER_OTLP_ENDPOINT=…`).
 
 **Go (Go 1.25 이상)**
 
@@ -141,10 +166,10 @@ OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:14318 npm start
 
 ## 데이터 확인
 
-별도 터미널에서 두 경로를 호출한다. 기본 포트는 Go 8080, Python 8081, Java 8082, Node.js 8083이다.
+브라우저로 `http://127.0.0.1:8080/`을 열어 버튼을 누르거나, 별도 터미널에서 두 경로를 호출한다. 기본 포트는 Go 8080, Python 8081, Java 8082, Node.js 8083이다.
 
 ```sh
-curl -sS -i http://127.0.0.1:8080/
+curl -sS -i http://127.0.0.1:8080/hello
 curl -sS -i http://127.0.0.1:8080/fail
 ```
 

@@ -27,14 +27,24 @@ class AppTest {
         server.stop(0);
     }
 
+    @org.junit.jupiter.api.Test
+    void page() throws Exception {
+        var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
+        var response = client.send(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/html"));
+        assertTrue(response.body().contains("CubeFin"));
+    }
+
     // 테스트에는 Java Agent가 없으므로 trace ID는 비어 있는 값(0)이다. 경로와 상태만 검사한다.
     @ParameterizedTest
-    @CsvSource({"/,200", "/hello,200", "/fail,500", "/not-found,404"})
+    @CsvSource({"/hello,200", "/fail,500", "/not-found,404"})
     void routes(String path, int status) throws Exception {
         var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path);
         var response = client.send(HttpRequest.newBuilder(uri).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(status, response.statusCode());
         if (status != 404) {
+            assertTrue(response.body().contains("\"language\":\"Java\""), response.body());
             assertTrue(response.body().contains("\"route\":\"" + path + "\""), response.body());
             assertTrue(response.body().contains("\"status\":" + status), response.body());
         }

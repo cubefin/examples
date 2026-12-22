@@ -2,6 +2,8 @@
 import json
 import os
 import signal
+import socket
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -12,8 +14,13 @@ from opentelemetry.trace import SpanKind, Status, StatusCode
 from opentelemetry.propagate import extract
 
 
+PAGE = (Path(__file__).parent / "index.html").read_bytes()
+HOST = socket.gethostname()
+
+
 def make_handler(tracer):
-    """Return the request handler. Each request becomes a server span and a JSON log row."""
+    """Return the request handler. Each request becomes a server span and a JSON log row.
+    / returns the example page. /hello and /fail return JSON with the trace ID."""
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -31,16 +38,22 @@ def make_handler(tracer):
                 if code >= 500:
                     span.set_status(Status(StatusCode.ERROR))
                 context = span.get_span_context()
-                row = json.dumps({
-                    "message": "request handled", "route": route, "status": code,
-                    "trace_id": f"{context.trace_id:032x}",
-                    "span_id": f"{context.span_id:016x}",
-                })
-                print(row, flush=True)
+                ids = {"trace_id": f"{context.trace_id:032x}", "span_id": f"{context.span_id:016x}"}
+                print(json.dumps({"message": "request handled", "route": route, "status": code, **ids}), flush=True)
+                if route == "/":
+                    body, content_type = PAGE, "text/html; charset=utf-8"
+                else:
+                    body = json.dumps({
+                        "language": "Python", "route": route, "status": code,
+                        "message": "intentional error" if code >= 500 else "Python example is running",
+                        "host": HOST, **ids,
+                    }).encode()
+                    content_type = "application/json"
                 self.send_response(code)
-                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
-                self.wfile.write(row.encode())
+                self.wfile.write(body)
 
         def log_message(self, *_):
             pass

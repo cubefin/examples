@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CubeFin 예제 앱</title>
+<!-- 8개 예제가 같은 파일을 쓴다. 고치면 모든 폴더의 index.html을 함께 바꾼다. -->
+<style>
+  :root { --bg: #f4f6fb; --card: #fff; --line: #e3e8f2; --text: #172238; --muted: #62708a; --brand: #2563eb; --ok: #0f9f6e; --err: #d43c4f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 24px; background: #0f1a2e; color: #fff; }
+  header .logo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: linear-gradient(135deg, #3b82f6, #22c3a6); }
+  header strong { font-size: 15px; letter-spacing: .2px; }
+  header .sub { color: #9fb0cc; font-size: 13px; }
+  header .chip { margin-left: auto; padding: 3px 10px; border: 1px solid #33456a; border-radius: 999px; color: #d6e2f7; font-size: 12px; }
+  main { max-width: 920px; margin: 0 auto; padding: 32px 24px 48px; }
+  .hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .hero p { margin: 0; color: var(--muted); }
+  .status { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #e7f7f0; color: var(--ok); font-weight: 600; font-size: 13px; }
+  .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .status[data-state="error"] { background: #fdecee; color: var(--err); }
+  .status[data-state="wait"] { background: #eef1f6; color: var(--muted); }
+  .card { margin-bottom: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .card h2 { margin: 0 0 4px; font-size: 16px; }
+  .card > p { margin: 0 0 16px; color: var(--muted); }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 0; }
+  dl div { padding: 12px 14px; border-radius: 8px; background: #f7f9fc; }
+  dt { color: var(--muted); font-size: 12px; }
+  dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  button { padding: 9px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { border-color: #b9c6dc; }
+  button.primary { border-color: var(--brand); background: var(--brand); color: #fff; }
+  button.primary:hover { background: #1d4fd0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.trace { width: 100%; }
+  code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .badge { display: inline-block; min-width: 40px; padding: 1px 8px; border-radius: 999px; background: #e7f7f0; color: var(--ok); font-weight: 600; text-align: center; }
+  .badge[data-error] { background: #fdecee; color: var(--err); }
+  .copy { padding: 2px 8px; margin-left: 6px; font-size: 12px; font-weight: 500; }
+  .empty { padding: 18px 8px; color: var(--muted); text-align: center; }
+  .routes { margin: 0; padding: 0; list-style: none; }
+  .routes li { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .routes li:last-child { border-bottom: 0; }
+  .routes code { min-width: 96px; color: var(--brand); }
+  .routes span { color: var(--muted); }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <span class="logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg></span>
+  <strong>CubeFin</strong><span class="sub">예제 앱</span>
+  <span class="chip" id="chip">확인 중</span>
+</header>
+<main>
+  <section class="hero">
+    <div>
+      <h1 id="title">예제 앱</h1>
+      <p>Prism으로 배포하고 Observer로 요청을 추적해 보는 샘플 서비스입니다.</p>
+    </div>
+    <span class="status" id="status" data-state="wait">확인 중</span>
+  </section>
+
+  <section class="card">
+    <h2>이 앱</h2>
+    <p>지금 이 화면에 응답한 서버입니다. Pod가 여러 개면 새로고침할 때마다 바뀔 수 있습니다.</p>
+    <dl>
+      <div><dt>언어</dt><dd id="language">-</dd></div>
+      <div><dt>응답한 서버</dt><dd id="host">-</dd></div>
+      <div><dt>마지막 확인</dt><dd id="checked">-</dd></div>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>요청 보내 보기</h2>
+    <p>요청마다 서버가 trace를 만들고 같은 trace ID를 로그에 남깁니다. 이 ID로 Observer에서 trace와 로그를 함께 찾을 수 있습니다.</p>
+    <div class="actions">
+      <button class="primary" type="button" data-path="hello">정상 요청 보내기</button>
+      <button type="button" data-path="fail">오류 요청 보내기 (500)</button>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>시각</th><th>경로</th><th>상태</th><th>응답 시간</th><th>trace ID</th></tr></thead>
+        <tbody id="rows"><tr><td class="empty" colspan="5">아직 보낸 요청이 없습니다.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>경로</h2>
+    <ul class="routes">
+      <li><code>GET /</code><span>이 화면</span></li>
+      <li><code>GET /hello</code><span>정상 응답(200, JSON)</span></li>
+      <li><code>GET /fail</code><span>일부러 내는 오류(500, JSON). 오류 trace를 확인할 때 씁니다.</span></li>
+    </ul>
+  </section>
+</main>
+<script>
+  // 앱이 하위 경로(/app/)에 있어도 동작하도록 이 화면 기준 상대 주소로 부른다.
+  const base = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  const rows = document.getElementById('rows');
+  const time = () => new Date().toLocaleTimeString('ko-KR', { hour12: false });
+
+  async function call(path) {
+    const started = performance.now();
+    const response = await fetch(base + path, { cache: 'no-store', headers: { Accept: 'application/json' } });
+    const body = await response.json().catch(() => ({}));
+    return { path, status: response.status, ms: Math.round(performance.now() - started), body };
+  }
+
+  function show(result) {
+    const { body } = result;
+    document.getElementById('language').textContent = body.language || '-';
+    document.getElementById('host').textContent = body.host || '-';
+    document.getElementById('checked').textContent = time();
+    if (body.language) {
+      document.getElementById('title').textContent = body.language + ' 예제 앱';
+      document.getElementById('chip').textContent = body.language;
+      document.title = 'CubeFin ' + body.language + ' 예제 앱';
+    }
+  }
+
+  function addRow(result) {
+    if (rows.querySelector('.empty')) rows.innerHTML = '';
+    const tr = document.createElement('tr');
+    const trace = result.body.trace_id || '';
+    tr.innerHTML = '<td></td><td><code></code></td><td><span class="badge"></span></td><td></td><td class="trace"><code></code></td>';
+    tr.cells[0].textContent = time();
+    tr.cells[1].firstChild.textContent = '/' + result.path;
+    const badge = tr.cells[2].firstChild;
+    badge.textContent = result.status || '실패';
+    if (!result.status || result.status >= 400) badge.dataset.error = '';
+    tr.cells[3].textContent = result.ms + ' ms';
+    tr.cells[4].firstChild.textContent = trace || '-';
+    if (trace && navigator.clipboard) {
+      const copy = document.createElement('button');
+      copy.type = 'button'; copy.className = 'copy'; copy.textContent = '복사';
+      copy.onclick = () => navigator.clipboard.writeText(trace).then(() => { copy.textContent = '복사됨'; });
+      tr.cells[4].append(copy);
+    }
+    rows.prepend(tr);
+    while (rows.children.length > 10) rows.lastChild.remove();
+  }
+
+  async function check() {
+    const status = document.getElementById('status');
+    try {
+      const result = await call('hello');
+      show(result);
+      status.dataset.state = result.status === 200 ? 'ok' : 'error';
+      status.textContent = result.status === 200 ? '정상 동작 중' : '응답 이상 (' + result.status + ')';
+    } catch {
+      status.dataset.state = 'error';
+      status.textContent = '연결할 수 없음';
+    }
+  }
+
+  document.querySelectorAll('button[data-path]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        const result = await call(button.dataset.path);
+        if (result.status === 200) show(result);
+        addRow(result);
+      } catch {
+        addRow({ path: button.dataset.path, status: 0, ms: 0, body: {} });
+      } finally {
+        button.disabled = false;
+      }
+    });
+  });
+  check();
+</script>
+</body>
+</html>
