@@ -4,13 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CubeFin 예제 앱</title>
+<link rel="icon" type="image/png" sizes="32x32" href="https://cdn.cubefin.io/logos/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="https://cdn.cubefin.io/logos/favicon-16x16.png">
+<link rel="apple-touch-icon" href="https://cdn.cubefin.io/logos/apple-touch-icon.png">
 <!-- 8개 예제가 같은 파일을 쓴다. 고치면 모든 폴더의 index.html을 함께 바꾼다. -->
 <style>
   :root { --bg: #f4f6fb; --card: #fff; --line: #e3e8f2; --text: #172238; --muted: #62708a; --brand: #2563eb; --ok: #0f9f6e; --err: #d43c4f; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif; }
   header { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 24px; background: #0f1a2e; color: #fff; }
-  header .logo { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: linear-gradient(135deg, #3b82f6, #22c3a6); }
+  header .logo { display: block; width: 28px; height: 28px; border-radius: 7px; }
   header strong { font-size: 15px; letter-spacing: .2px; }
   header .sub { color: #9fb0cc; font-size: 13px; }
   header .chip { margin-left: auto; padding: 3px 10px; border: 1px solid #33456a; border-radius: 999px; color: #d6e2f7; font-size: 12px; }
@@ -53,7 +56,7 @@
 </head>
 <body>
 <header>
-  <span class="logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg></span>
+  <img class="logo" src="https://cdn.cubefin.io/logos/apple-touch-icon.png" alt="" width="28" height="28" onerror="this.style.visibility='hidden'">
   <strong>CubeFin</strong><span class="sub">예제 앱</span>
   <span class="chip" id="chip">확인 중</span>
 </header>
